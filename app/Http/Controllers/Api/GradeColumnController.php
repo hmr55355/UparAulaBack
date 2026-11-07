@@ -12,6 +12,7 @@ use App\Models\Homework;
 use App\Services\GradeCalculatorService;
 use App\Services\PerformanceScale;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class GradeColumnController extends Controller
 {
@@ -121,7 +122,7 @@ class GradeColumnController extends Controller
         return response()->json(['data' => $gradeColumn]);
     }
 
-    public function destroy(Request $request, GradeColumn $gradeColumn)
+    public function destroy(Request $request, GradeColumn $gradeColumn, GradeCalculatorService $calculator)
     {
         $section = $gradeColumn->gradeSection;
         $this->authorize('update', $section->groupSubject);
@@ -134,9 +135,25 @@ class GradeColumnController extends Controller
             ], 409);
         }
 
-        $gradeColumn->delete();
+        // La sección debe seguir sumando lo mismo: se reparte el peso de la actividad borrada.
+        $total = (float) $section->columns()->sum('weight');
+        $setId = $gradeColumn->work_group_set_id;
+        DB::transaction(function () use ($gradeColumn, $section, $total) {
+            Homework::where('grade_column_id', $gradeColumn->id)->update(['is_graded' => false]);
+            $gradeColumn->delete();
+            $section->rescaleWeights($total);
+        });
+        // Grupos de trabajo que solo usaba esta actividad.
+        if ($setId && ! GradeColumn::where('work_group_set_id', $setId)->exists()) {
+            WorkGroupSet::whereKey($setId)->delete();
+        }
+        // Sin esa columna las definitivas cambian: se recalculan ya.
+        $calculator->recalculateCourse($section->group_subject_id, $section->period_id);
 
-        return response()->json(['message' => 'Columna eliminada.']);
+        return response()->json([
+            'message' => 'Actividad eliminada.',
+            'columns' => $section->columns()->orderBy('sort_order')->get(['id', 'name', 'weight']),
+        ]);
     }
 
     public function reorder(Request $request)

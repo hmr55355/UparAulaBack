@@ -149,7 +149,12 @@ class HomeworkController extends Controller
                 ], 409);
             }
 
-            GradeColumn::where('id', $homework->grade_column_id)->delete();
+            // Igual que borrar la actividad en la planilla: la sección conserva su total.
+            $column = GradeColumn::find($homework->grade_column_id);
+            $section = $column?->gradeSection;
+            $total = $section ? (float) $section->columns()->sum('weight') : 0;
+            $column?->delete();
+            $section?->rescaleWeights($total);
             $homework->delete();
 
             // Sin esa columna, las definitivas del curso cambian: se recalculan ya,

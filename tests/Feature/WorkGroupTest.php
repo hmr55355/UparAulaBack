@@ -248,4 +248,44 @@ class WorkGroupTest extends TestCase
         $this->assertSame(['Grupo 1', 'Grupo 2'], \App\Models\WorkGroupSet::orderBy('id')->pluck('name')->all());
         $this->assertNotNull($first);
     }
+
+    public function test_deleting_an_activity_rescales_the_other_weights_and_recalculates_finals(): void
+    {
+        [$ana] = $this->students;
+        $this->column->update(['weight' => 20]);
+        $b = GradeColumn::create([
+            'grade_section_id' => $this->column->grade_section_id, 'group_subject_id' => $this->groupSubject->id,
+            'period_id' => $this->period->id, 'column_type' => 'manual', 'name' => 'Taller', 'weight' => 30, 'sort_order' => 1,
+        ]);
+        $c = GradeColumn::create([
+            'grade_section_id' => $this->column->grade_section_id, 'group_subject_id' => $this->groupSubject->id,
+            'period_id' => $this->period->id, 'column_type' => 'manual', 'name' => 'Quiz', 'weight' => 50, 'sort_order' => 2,
+        ]);
+        foreach ([[$this->column, 2.0], [$b, 6.0], [$c, 9.0]] as [$column, $score]) {
+            Grade::create([
+                'student_id' => $ana->id, 'grade_column_id' => $column->id, 'group_subject_id' => $this->groupSubject->id,
+                'period_id' => $this->period->id, 'score' => $score, 'registered_by' => $this->teacher->id,
+            ]);
+        }
+
+        // Con notas pide confirmación; confirmada, reparte su 20 % en proporción (30/50 → 37.5/62.5).
+        $this->actingAs($this->teacher, 'sanctum')->deleteJson("/api/grade-columns/{$this->column->id}")->assertStatus(409);
+        $this->actingAs($this->teacher, 'sanctum')->deleteJson("/api/grade-columns/{$this->column->id}?confirm=1")->assertOk();
+
+        $this->assertDatabaseMissing('grade_columns', ['id' => $this->column->id]);
+        $this->assertEquals(37.5, (float) $b->fresh()->weight);
+        $this->assertEquals(62.5, (float) $c->fresh()->weight);
+        // Definitiva sin la actividad borrada: 6×37.5 % + 9×62.5 % = 7.9 (antes 6.7).
+        $this->assertEqualsWithDelta(7.9, (float) PeriodFinal::where('student_id', $ana->id)->value('period_final'), 0.051);
+
+        // Pesos iguales siguen iguales.
+        $d = GradeColumn::create([
+            'grade_section_id' => $b->grade_section_id, 'group_subject_id' => $this->groupSubject->id,
+            'period_id' => $this->period->id, 'column_type' => 'manual', 'name' => 'Extra', 'weight' => 0, 'sort_order' => 3,
+        ]);
+        \App\Models\GradeSection::find($b->grade_section_id)->distributeWeightsEqually();
+        $this->actingAs($this->teacher, 'sanctum')->deleteJson("/api/grade-columns/{$d->id}")->assertOk();
+        $this->assertEquals(100.0, (float) GradeColumn::where('grade_section_id', $b->grade_section_id)->sum('weight'));
+        $this->assertEquals(50.0, (float) $b->fresh()->weight);
+    }
 }

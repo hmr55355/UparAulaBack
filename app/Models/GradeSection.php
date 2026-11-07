@@ -65,4 +65,33 @@ class GradeSection extends Model
         });
     }
 
+    /**
+     * Tras eliminar una actividad: los pesos de las que quedan se reparten de nuevo en
+     * proporción a los que tenían, para que la sección siga sumando lo mismo (100 %).
+     * Si estaban iguales siguen iguales (25/25/25/25 → 33.3/33.3/33.4); si eran
+     * distintos se conserva la proporción (20/30/50 sin el 20 → 37.5/62.5).
+     */
+    public function rescaleWeights(float $total): void
+    {
+        $columns = $this->columns()->orderBy('sort_order')->get();
+        if ($columns->isEmpty() || $total <= 0) {
+            return;
+        }
+        $current = (float) $columns->sum(fn (GradeColumn $c) => (float) $c->weight);
+        if ($current <= 0) {
+            $this->distributeWeightsEqually();
+
+            return;
+        }
+
+        $assigned = 0.0;
+        $last = $columns->count() - 1;
+        $columns->each(function (GradeColumn $column, int $index) use ($total, $current, $last, &$assigned) {
+            $weight = $index === $last
+                ? round($total - $assigned, 1)
+                : round((float) $column->weight * $total / $current, 1);
+            $assigned += $weight;
+            $column->update(['weight' => $weight]);
+        });
+    }
 }
