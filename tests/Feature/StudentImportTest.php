@@ -122,6 +122,20 @@ class StudentImportTest extends TestCase
         $response->assertStatus(422);
     }
 
+    public function test_a_csv_renamed_as_xlsx_is_rejected_without_creating_anything(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'csv');
+        file_put_contents($path, "Apellidos,Nombres\nGómez,Ana\n");
+        $file = new UploadedFile($path, 'estudiantes.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+
+        $this->actingAs($this->admin, 'sanctum')->postJson('/api/students/import', [
+            'group_id' => $this->group->id,
+            'file' => $file,
+        ])->assertStatus(422)->assertJsonPath('errors.file.0', fn (string $message) => str_contains($message, '.xlsx'));
+
+        $this->assertDatabaseCount('students', 0);
+    }
+
     public function test_a_non_admin_teacher_is_forbidden_from_importing(): void
     {
         $teacher = User::factory()->create();

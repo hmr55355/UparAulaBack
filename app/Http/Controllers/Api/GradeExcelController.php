@@ -11,11 +11,11 @@ use App\Models\GroupSubject;
 use App\Models\Period;
 use App\Models\Student;
 use App\Services\GradeCalculatorService;
+use App\Services\SpreadsheetUpload;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataValidation;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -119,16 +119,16 @@ class GradeExcelController extends Controller
         }, $filename, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
-    public function import(Request $request, GradeCalculatorService $calculator)
+    public function import(Request $request, GradeCalculatorService $calculator, SpreadsheetUpload $upload)
     {
         [$groupSubject, $period] = $this->resolve($request);
         $request->validate([
-            'file' => ['required', 'file', 'mimetypes:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/octet-stream,application/zip', 'max:5120'],
+            'file' => SpreadsheetUpload::rules(),
         ]);
         $this->authorize('update', $groupSubject);
         abort_if($period->is_closed, 422, 'El período está cerrado. Las notas no se pueden editar.');
 
-        $rows = IOFactory::load($request->file('file')->getRealPath())
+        $rows = $upload->load($request->file('file'))
             ->getActiveSheet()
             ->toArray(null, true, false, false);
 

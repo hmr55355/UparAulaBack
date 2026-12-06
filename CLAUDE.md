@@ -70,7 +70,10 @@ pídele al usuario que la inicie en vez de adivinar comandos.
 - **Fixtures**: crear `SectionFinal`/`PeriodFinal` a mano choca con los observers.
   Deja que la cascada los cree.
 - **Validación de archivos**: usa `mimetypes`, no `mimes`, o `UploadedFile::fake()`
-  falla siempre.
+  falla siempre. Los Excel que se importan no van por `mimetypes`: pasan por
+  `SpreadsheetUpload::load()`, que revisa los bytes (solo .xlsx real, sin macros, sin
+  bomba ZIP) y usa el lector de Xlsx. `IOFactory::load` adivina el formato y abría un
+  CSV o un HTML renombrado.
 - `Homework` necesita `$table` explícito: el pluralizador lo trata como incontable.
 
 ## Producción

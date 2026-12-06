@@ -6,8 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Group;
 use App\Models\Student;
 use App\Models\StudentGroup;
+use App\Services\SpreadsheetUpload;
 use Illuminate\Http\Request;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class StudentImportController extends Controller
 {
@@ -42,17 +42,17 @@ class StudentImportController extends Controller
      * encabezado, no por posición, para aceptar tanto la plantilla simple de la app
      * como un export real de matrícula con columnas de sobra en otro orden.
      */
-    public function store(Request $request)
+    public function store(Request $request, SpreadsheetUpload $upload)
     {
         $validated = $request->validate([
             'group_id' => ['required', 'integer', 'exists:groups,id'],
-            'file' => ['required', 'file', 'mimetypes:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel', 'max:5120'],
+            'file' => SpreadsheetUpload::rules(),
         ]);
 
         $group = Group::findOrFail($validated['group_id']);
         $this->authorize('manageAcademics', $group->institution);
 
-        $spreadsheet = IOFactory::load($request->file('file')->getRealPath());
+        $spreadsheet = $upload->load($request->file('file'));
         $rows = $spreadsheet->getActiveSheet()->toArray(null, true, true, false);
 
         $headerRow = array_map(fn ($h) => self::normalize((string) $h), $rows[0] ?? []);
@@ -86,6 +86,7 @@ class StudentImportController extends Controller
 
             if (empty($lastName) || empty($firstName)) {
                 $skipped++;
+
                 continue;
             }
 
