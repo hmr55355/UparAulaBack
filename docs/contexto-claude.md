@@ -403,3 +403,15 @@ UparAula (Laravel 11 + React 18/TS educational management app, spec in `PROMPT_U
 - **Cabeceras**: el `.htaccess` del frontend lleva CSP (propio, la API y Google Fonts; imágenes, audio y descargas como `blob:`), `nosniff`, `Referrer-Policy`, HSTS y `Permissions-Policy` (micrófono solo para las notas de voz). El del backend quita `X-Powered-By` (producción mostraba `PHP/8.4.28`) y agrega `nosniff`, `Referrer-Policy`, `X-Frame-Options` y HSTS. La CSP se probó sirviendo `dist/` con esas cabeceras: inicio, notas, asistencia, estudiantes y perfil sin bloqueos.
 - **Desplegado el 2026-12-07** y unido a `main`. El git del servidor (`~/domains/upartechnology.com/uparaula`) sigue en `fe44204` porque el código se sube a mano, pero comparando archivo por archivo el código coincidía con `76d4626` (31 de octubre) y la base tenía todas las migraciones. Se subieron solo los 7 archivos que cambiaron desde ahí (incluye el reparto de pesos al eliminar una actividad, que el frontend ya mostraba desde el 3 de noviembre, y `lang/es/validation.php`, que nunca se había subido) y el `.htaccess` de `public_html/uparaulaback`. Respaldo previo (base y archivos reemplazados) en `~/respaldos/uparaula-20261207-1907`. **Desde hoy el código de producción es `main`.**
 - **Cómo saber qué hay en producción** sin fiarse del git del servidor: `git hash-object` de los archivos de allá contra `git rev-parse <commit>:<archivo>` de cada commit; el que más coincida es la versión publicada.
+
+**Accesibilidad y herramientas de verificación — 2026-12-07.**
+- `FrontUparAula/tests/e2e/` y las skills `verificar` (app) y `desplegar-uparaula` (API). La primera corrida de axe-core encontró 10 reglas incumplidas. Las corregidas:
+  - 167 campos con un `<Label>` visible pero sin conectar, y 24 listas sin etiqueta;
+  - el enlace al perfil, que en celular solo muestra la foto;
+  - enlaces dentro de un párrafo que se distinguían solo por el color;
+  - contraste del semáforo de notas y del azul y el rojo usados como texto en modo oscuro;
+  - `<main>` en entrar y registrarse, `h1` en Inicio y Perfil, títulos de tarjeta como `h2` y columnas de acciones con nombre.
+
+  Quedó en 0, en claro y en oscuro, en las vistas Docente y Administrador.
+- **Desplegado el 2026-12-07** (solo la app; la API no cambió). Respaldo previo en `~/respaldos/uparaula-20261207-2010`. Los commits publicados quedan en `~/domains/upartechnology.com/uparaula/.desplegado-backend` y `.desplegado-frontend`.
+- **Producción necesita**: nada.
